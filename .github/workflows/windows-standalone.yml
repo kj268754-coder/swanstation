@@ -1,0 +1,44 @@
+name: Windows Standalone EXE (experimental)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Build standalone Qt GUI (x64 Release)
+        shell: pwsh
+        run: |
+          Write-Host "Building Windows standalone Qt frontend (not RetroArch core)"
+          if (!(Test-Path 'duckstation.sln')) { throw 'duckstation.sln not found' }
+          msbuild duckstation.sln /m /p:Configuration=Release /p:Platform=x64 /verbosity:minimal
+
+      - name: Verify Windows executable
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path 'bin/x64' -Filter 'duckstation-qt*.exe' -File -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { throw 'Standalone EXE was not produced' }
+          Write-Host "Created $($exe.FullName)"
+
+      - name: Package portable emulator
+        shell: pwsh
+        run: |
+          Compress-Archive -Path 'bin/x64/*' -DestinationPath 'SwanStation-Windows-x64-Standalone.zip' -Force
+
+      - name: Upload downloadable build
+        uses: actions/upload-artifact@v4
+        with:
+          name: SwanStation-Windows-x64-Standalone
+          path: SwanStation-Windows-x64-Standalone.zip
+          if-no-files-found: error
+          retention-days: 7
